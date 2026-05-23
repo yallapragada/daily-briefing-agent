@@ -10,7 +10,7 @@ and delivers an HTML report by email every morning.
 - Always load secrets from environment variables via python-dotenv
 - Every public function must have a docstring and type hints
 - Every module must have a corresponding test file in tests/
-- Never commit token.json, .env, credentials.json, or any file in reports/ or logs/
+- Never commit token.json, .env, gmail_oauth_credentials.json, or any file in reports/ or logs/
 - All dates/times use UTC internally; convert to local only for display
 - Use Python 3.11+ features where appropriate
 

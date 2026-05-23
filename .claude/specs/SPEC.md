@@ -399,7 +399,7 @@ pytest-cov==6.0.0
 
 The implementation is complete when:
 
-- [ ] `python src/orchestrator.py` runs end-to-end and produces a valid HTML report
+- [ ] `python -m src.orchestrator` runs end-to-end and produces a valid HTML report
 - [ ] The HTML report is emailed to the configured recipient
 - [ ] All five sections appear in the report (or show error cards if a source failed)
 - [ ] `pytest tests/` passes with ≥ 80% coverage

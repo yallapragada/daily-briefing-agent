@@ -176,7 +176,7 @@
 - No tests needed
 
 ### TASK-014: Create launchd/com.dailybriefing.plist and scripts/install_launchd.sh
-- plist runs `venv/bin/python3 src/orchestrator.py` at 6:30 AM daily
+- plist runs `venv/bin/python3 -m src.orchestrator` at 6:30 AM daily
 - plist uses absolute paths with `$HOME` expanded by the install script
 - install script: copies plist to `~/Library/LaunchAgents/`, runs `launchctl load`
 - No tests needed
@@ -197,7 +197,7 @@ Sections required:
 ## Phase 5 — Integration and acceptance
 
 ### TASK-016: Integration test (manual)
-- Run `python src/orchestrator.py` with real credentials
+- Run `python -m src.orchestrator` with real credentials
 - Confirm HTML report saved in `reports/`
 - Confirm email received
 - Confirm all five sections present
@@ -217,20 +217,20 @@ Sections required:
 
 | Task | Description                  | Status      |
 |------|------------------------------|-------------|
-| 001  | Project scaffolding          | ⬜ Not started |
-| 002  | models.py                    | ⬜ Not started |
-| 003  | config.py                    | ⬜ Not started |
-| 004  | exceptions.py                | ⬜ Not started |
-| 005  | email_agent.py               | ⬜ Not started |
-| 006  | stocks_agent.py              | ⬜ Not started |
-| 007  | market_agent.py              | ⬜ Not started |
-| 008  | news_agent.py                | ⬜ Not started |
-| 009  | prompt_builder.py            | ⬜ Not started |
-| 010  | report_builder.py            | ⬜ Not started |
-| 011  | orchestrator.py              | ⬜ Not started |
-| 012  | authorize_gmail.py           | ⬜ Not started |
-| 013  | setup.sh                     | ⬜ Not started |
-| 014  | launchd plist + install      | ⬜ Not started |
-| 015  | README.md                    | ⬜ Not started |
-| 016  | Integration test             | ⬜ Not started |
-| 017  | Final review                 | ⬜ Not started |
+| 001  | Project scaffolding          | ✅ Done       |
+| 002  | models.py                    | ✅ Done       |
+| 003  | config.py                    | ✅ Done       |
+| 004  | exceptions.py                | ✅ Done       |
+| 005  | email_agent.py               | ✅ Done       |
+| 006  | stocks_agent.py              | ✅ Done       |
+| 007  | market_agent.py              | ✅ Done       |
+| 008  | news_agent.py                | ✅ Done       |
+| 009  | prompt_builder.py            | ✅ Done       |
+| 010  | report_builder.py            | ✅ Done       |
+| 011  | orchestrator.py              | ✅ Done       |
+| 012  | authorize_gmail.py           | ✅ Done       |
+| 013  | setup.sh                     | ✅ Done       |
+| 014  | launchd plist + install      | ✅ Done       |
+| 015  | README.md                    | ✅ Done       |
+| 016  | Integration test             | ⏳ Pending manual run (needs real credentials) |
+| 017  | Final review                 | ✅ Local steps done (push deferred to user) |
