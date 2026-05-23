@@ -1,0 +1,7 @@
+venv/
+.env
+echo __pycache__/
+*.pyc
+token.json
+reports/
+logs/
