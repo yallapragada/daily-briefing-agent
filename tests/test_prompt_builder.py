@@ -72,12 +72,20 @@ def _briefing(**overrides) -> BriefingData:
                 ),
             ],
         ),
-        "us_politics_result": _ok_news("us_politics"),
-        "india_politics_result": _ok_news("india_politics"),
-        "commanders_result": _ok_news("commanders"),
-        "msu_result": _ok_news("msu"),
-        "india_cricket_result": _ok_news("india_cricket"),
-        "ipl_result": _ok_news("ipl"),
+        "top_headlines": {
+            "us": _ok_news("United States"),
+            "in": _ok_news("India"),
+        },
+        "topics": {
+            "inflation": _ok_news("inflation"),
+            "wall_street": _ok_news("wall_street"),
+            "anthropic": _ok_news("anthropic"),
+            "economy": _ok_news("economy"),
+            "jobs_report": _ok_news("jobs_report"),
+            "fairfax_county": _ok_news("fairfax_county"),
+            "loudoun_county": _ok_news("loudoun_county"),
+            "vizag": _ok_news("vizag"),
+        },
     }
     defaults.update(overrides)
     return BriefingData(**defaults)
@@ -92,8 +100,8 @@ def test_all_section_headers_present_when_all_succeed():
     assert "=== SECTION: EMAIL ===" in prompt
     assert "=== SECTION: PORTFOLIO ===" in prompt
     assert "=== SECTION: MARKETS ===" in prompt
-    assert "=== SECTION: POLITICS ===" in prompt
-    assert "=== SECTION: SPORTS ===" in prompt
+    assert "=== SECTION: TOP HEADLINES ===" in prompt
+    assert "=== SECTION: TOPICS ===" in prompt
 
 
 # --- spec case 2: one agent failed → [DATA UNAVAILABLE] marker present ---
@@ -149,32 +157,48 @@ def test_footer_generated_at_rendered():
     assert "2026-05-23 06:30:45" in prompt
 
 
-def test_all_six_news_topics_labeled_in_prompt():
+def test_country_and_topic_labels_appear_in_prompt():
     prompt = build_prompt(_briefing())
 
-    for label in (
-        "US Politics",
-        "India Politics",
-        "Washington Commanders",
-        "Michigan State",
-        "India Cricket",
-        "IPL",
+    # Top Headlines sub-block headings come from NewsResult.topic (human-readable label)
+    for label in ("United States", "India"):
+        assert label in prompt, f"missing top-headlines label {label!r}"
+    # Topics sub-block headings use the slug
+    for slug in (
+        "inflation",
+        "wall_street",
+        "anthropic",
+        "economy",
+        "jobs_report",
+        "fairfax_county",
+        "loudoun_county",
+        "vizag",
     ):
-        assert label in prompt, f"missing topic label {label!r}"
+        assert slug in prompt, f"missing topic slug {slug!r}"
 
 
-def test_failed_news_topic_shows_marker():
-    failed = NewsResult(success=False, topic="ipl", error="HTTP 429")
-    prompt = build_prompt(_briefing(ipl_result=failed))
+def test_failed_topic_shows_marker():
+    topics = {"inflation": NewsResult(success=False, topic="inflation", error="HTTP 429")}
+    prompt = build_prompt(_briefing(topics=topics))
 
     assert "[DATA UNAVAILABLE: HTTP 429]" in prompt
 
 
-def test_failed_news_topic_with_no_error_message_still_marked():
-    failed = NewsResult(success=False, topic="commanders", error=None)
-    prompt = build_prompt(_briefing(commanders_result=failed))
+def test_failed_topic_with_no_error_message_still_marked():
+    topics = {"vizag": NewsResult(success=False, topic="vizag", error=None)}
+    prompt = build_prompt(_briefing(topics=topics))
 
     assert "[DATA UNAVAILABLE:" in prompt
+
+
+def test_failed_top_headline_country_shows_marker():
+    top_headlines = {
+        "us": NewsResult(success=False, topic="United States", error="HTTP 500"),
+        "in": NewsResult(success=True, topic="India", articles=[]),
+    }
+    prompt = build_prompt(_briefing(top_headlines=top_headlines))
+
+    assert "[DATA UNAVAILABLE: HTTP 500]" in prompt
 
 
 def test_unavailable_index_renders_inline_marker():
@@ -246,11 +270,27 @@ def test_empty_stocks_positions_renders_explicit_message():
     assert "no positions" in prompt.lower()
 
 
-def test_empty_news_topic_renders_explicit_message():
-    empty = NewsResult(success=True, topic="ipl", articles=[])
-    prompt = build_prompt(_briefing(ipl_result=empty))
+def test_empty_top_headlines_dict_renders_fallback():
+    """If TOP_HEADLINES_COUNTRIES were configured to {}, prompt should still parse."""
+    prompt = build_prompt(_briefing(top_headlines={}))
 
-    assert "IPL" in prompt
+    assert "=== SECTION: TOP HEADLINES ===" in prompt
+    assert "no top-headlines configured" in prompt
+
+
+def test_empty_topics_dict_renders_fallback():
+    """Same for NEWS_TOPICS being an empty list."""
+    prompt = build_prompt(_briefing(topics={}))
+
+    assert "=== SECTION: TOPICS ===" in prompt
+    assert "no topics configured" in prompt
+
+
+def test_empty_topic_renders_explicit_message():
+    topics = {"vizag": NewsResult(success=True, topic="vizag", articles=[])}
+    prompt = build_prompt(_briefing(topics=topics))
+
+    assert "vizag" in prompt
     assert "no articles" in prompt.lower()
 
 

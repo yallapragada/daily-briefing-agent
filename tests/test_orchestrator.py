@@ -71,15 +71,21 @@ def mocks(mocker):
             ),
         ],
     )
-    news_ok = {
-        topic: _ok_news(topic)
-        for topic in (
-            "us_politics",
-            "india_politics",
-            "commanders",
-            "msu",
-            "india_cricket",
-            "ipl",
+    top_headlines_ok = {
+        "us": _ok_news("United States"),
+        "in": _ok_news("India"),
+    }
+    topics_ok = {
+        slug: _ok_news(slug)
+        for slug in (
+            "inflation",
+            "wall_street",
+            "anthropic",
+            "economy",
+            "jobs_report",
+            "fairfax_county",
+            "loudoun_county",
+            "vizag",
         )
     }
 
@@ -92,8 +98,11 @@ def mocks(mocker):
     market_mock = mocker.patch(
         "src.orchestrator.fetch_market_data", return_value=market_ok
     )
-    news_mock = mocker.patch(
-        "src.orchestrator.fetch_all_news", return_value=news_ok
+    top_headlines_mock = mocker.patch(
+        "src.orchestrator.fetch_all_top_headlines", return_value=top_headlines_ok
+    )
+    topics_mock = mocker.patch(
+        "src.orchestrator.fetch_all_topics", return_value=topics_ok
     )
 
     fake_msg = MagicMock()
@@ -115,7 +124,8 @@ def mocks(mocker):
         "email": email_mock,
         "stocks": stocks_mock,
         "market": market_mock,
-        "news": news_mock,
+        "top_headlines": top_headlines_mock,
+        "topics": topics_mock,
         "anthropic_cls": anthropic_cls,
         "anthropic_client": fake_client,
         "save": save_mock,
@@ -257,12 +267,27 @@ def test_setup_logging_is_idempotent(tmp_path, monkeypatch):
         root.handlers = saved_handlers
 
 
-def test_missing_news_topic_uses_empty_fallback(mocks):
-    """If fetch_all_news returns fewer than 6 topics, the missing ones become failed results."""
-    mocks["news"].return_value = {
-        "us_politics": _ok_news("us_politics"),
-        # other 5 topics deliberately missing
+def test_failed_top_headline_country_propagates_to_briefing(mocks):
+    """A 401/429 on top-headlines must still produce a report (success=False entry)."""
+    mocks["top_headlines"].return_value = {
+        "us": NewsResult(success=False, topic="United States", error="HTTP 500"),
+        "in": _ok_news("India"),
     }
+
+    exit_code = run_briefing()
+
+    assert exit_code == 0
+    mocks["save"].assert_called_once()
+
+
+def test_failed_topic_query_propagates_to_briefing(mocks):
+    """One topic failing must not abort the run."""
+    new_topics = {slug: _ok_news(slug) for slug in (
+        "inflation", "wall_street", "anthropic", "economy",
+        "jobs_report", "fairfax_county", "loudoun_county",
+    )}
+    new_topics["vizag"] = NewsResult(success=False, topic="vizag", error="HTTP 429")
+    mocks["topics"].return_value = new_topics
 
     exit_code = run_briefing()
 

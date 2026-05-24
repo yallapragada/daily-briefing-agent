@@ -91,15 +91,15 @@ class NewsResult:
 
 @dataclass
 class BriefingData:
-    """Complete bundle passed to Claude for summarization."""
+    """Complete bundle passed to Claude for summarization.
+
+    News results are split into two dicts driven by config so adding/removing
+    countries or topic queries does not require touching the dataclass shape.
+    """
 
     generated_at: datetime
     email_result: EmailResult
     stocks_result: StocksResult
     market_result: MarketResult
-    us_politics_result: NewsResult
-    india_politics_result: NewsResult
-    commanders_result: NewsResult
-    msu_result: NewsResult
-    india_cricket_result: NewsResult
-    ipl_result: NewsResult
+    top_headlines: dict[str, NewsResult]
+    topics: dict[str, NewsResult]

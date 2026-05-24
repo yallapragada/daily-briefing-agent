@@ -14,9 +14,12 @@ The agent gathers data from five domains:
   configure, plus a few recent headlines per ticker.
 - **Markets** — daily performance for S&P 500, Nasdaq, Dow, Russell 2000,
   10Y Treasury, VIX, Gold, Crude Oil, and USD/INR.
-- **Politics** — US and India political news from NewsAPI.
-- **Sports** — Washington Commanders, Michigan State Spartans, India cricket,
-  and IPL.
+- **Top Headlines** — the top 10 headlines from the US and from India via
+  NewsAPI's `/v2/top-headlines` endpoint.
+- **Topics** — up to 6 articles per configured topic keyword (default:
+  inflation, wall street, anthropic, economy, jobs report, fairfax county,
+  loudoun county, vizag) via NewsAPI's `/v2/everything` endpoint with a
+  24-hour window.
 
 The five domains are bundled into one prompt; Claude returns a self-contained
 HTML page with a "Key Takeaways" box at the top and a colored section header
@@ -34,7 +37,7 @@ card rather than killing the whole briefing.
 |------|-----|-------|
 | **Python 3.11+** | Required runtime | `brew install python@3.12` |
 | **Anthropic API key** | Summarization (Claude) | https://console.anthropic.com/ |
-| **NewsAPI key** | Politics + sports headlines | https://newsapi.org/ (free tier is plenty) |
+| **NewsAPI key** | Top headlines + topic searches | https://newsapi.org/ (free tier is plenty) |
 | **Gmail account** | Both as the data source (read) and the SMTP sender | https://gmail.com |
 | **Gmail App Password** | SMTP auth (your regular password won't work with 2FA) | https://myaccount.google.com/apppasswords |
 | **Gmail OAuth client (Desktop)** | Read-only inbox access for the email agent | https://console.cloud.google.com/apis/credentials |
@@ -170,14 +173,32 @@ Each ticker should be a valid yfinance symbol (`yf.Ticker(t).history()` must
 return data). For non-US tickers use the suffix yfinance expects, e.g.
 `RELIANCE.NS`, `BARC.L`.
 
-### Adding or changing news topics or market indices
+### Adding or changing news topics, countries, or market indices
 
-- `NEWS_QUERIES` in `src/config.py` is the source of truth for the six news
-  topics. Editing values there changes what the news agent fetches; editing
-  keys requires also updating `src/models.py::BriefingData` and the
-  orchestrator field mapping.
-- `MARKET_INDICES` in `src/config.py` is the source of truth for the nine
-  macro indices. Add or remove `name → yfinance_symbol` entries to extend.
+All three are data-driven from `src/config.py`; no code changes needed to
+extend the lists.
+
+- `NEWS_TOPICS: list[str]` — the list of NewsAPI `/v2/everything` queries
+  (one search per item). Each entry becomes its own sub-block in the
+  Topics section. The dict key in `BriefingData.topics` is the snake_case
+  form of the query (`"wall street"` → `"wall_street"`), but the original
+  string is what gets sent as `q`.
+- `TOP_HEADLINES_SOURCES: dict[str, dict[str, str]]` — keyed by a short
+  stable code (e.g. `"us"`, `"in"`) used as the dict key in
+  `BriefingData.top_headlines`. Each value is a dict containing:
+  - `label` — human-readable name shown in the report
+  - one or more NewsAPI `/v2/top-headlines` query params (`country=`,
+    `sources=`, or `q=`), passed through verbatim
+  The selector style varies by locale because NewsAPI's free tier no
+  longer returns articles for every country code (e.g. `country=in`
+  returns 0). The shipped default uses `country=us` for the US and a
+  named-sources list (`the-times-of-india,the-hindu`) for India.
+- `TOP_HEADLINES_PAGE_SIZE: int` — articles per locale (default 10).
+- `MARKET_INDICES: dict[str, str]` — the macro indices. Add or remove
+  `name → yfinance_symbol` entries to extend.
+
+Total NewsAPI calls per run = `len(TOP_HEADLINES_SOURCES) + len(NEWS_TOPICS)`.
+Keep this ≤ 20 (FR-N-07).
 
 ## 5. Scheduling
 
@@ -291,7 +312,7 @@ under 5 seconds. Coverage is enforced at ≥ 80% by `pytest.ini`.
 ```
 src/
 ├── orchestrator.py         # Entry point; wires agents → Claude → save + send
-├── config.py               # .env loading; NEWS_QUERIES + MARKET_INDICES constants
+├── config.py               # .env loading; TOP_HEADLINES_SOURCES, NEWS_TOPICS, MARKET_INDICES
 ├── models.py               # All result dataclasses (EmailResult, NewsResult, …)
 ├── exceptions.py           # BriefingAgentError hierarchy
 ├── prompt_builder.py       # Deterministic prompt assembly per SPEC §8
@@ -300,7 +321,7 @@ src/
     ├── email_agent.py      # Gmail OAuth + inbox fetch
     ├── stocks_agent.py     # yfinance prices + per-ticker headlines
     ├── market_agent.py     # yfinance index performance
-    └── news_agent.py       # NewsAPI politics + sports
+    └── news_agent.py       # NewsAPI top-headlines (per country) + topic searches
 
 scripts/
 ├── setup.sh                # One-command dev setup (venv + deps + dirs)

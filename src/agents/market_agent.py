@@ -72,7 +72,8 @@ def fetch_market_data() -> MarketResult:
             indices.append(_unavailable(name, symbol))
 
     success = available_count > 0
+    error = None if success else f"all {len(indices)} indices unavailable"
     if not success:
         logger.error("All %d market indices failed", len(indices))
     logger.info("Market: %d/%d indices available", available_count, len(indices))
-    return MarketResult(success=success, indices=indices)
+    return MarketResult(success=success, indices=indices, error=error)

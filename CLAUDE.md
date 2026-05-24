@@ -15,7 +15,7 @@ and delivers an HTML report by email every morning.
 - Use Python 3.11+ features where appropriate
 
 ## Architecture
-- `src/agents/` — one file per data domain (email, stocks, market, news, sports)
+- `src/agents/` — one file per data domain (email, stocks, market, news)
 - `src/orchestrator.py` — coordinates all agents, calls Claude API, sends report
 - `src/report_builder.py` — HTML template and formatting logic
 - `src/config.py` — all configuration constants and env var loading

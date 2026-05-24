@@ -87,23 +87,39 @@
 - [ ] VIX and Gold both fail → other 7 still present
 
 ### TASK-008: Create src/agents/news_agent.py
-**Spec refs:** FR-N-01 through FR-N-08
+**Spec refs:** FR-N-01 through FR-N-09
 
+- Implement `fetch_top_headlines(selector: dict[str, str], max_articles: int = 10) -> NewsResult`
+  - `selector` carries the per-locale params (e.g. `{"label": "...", "country": "us"}` or
+    `{"label": "...", "sources": "the-times-of-india,the-hindu"}`)
+  - `label` is popped and used as `NewsResult.topic`; everything else is passed verbatim to
+    `/v2/top-headlines` as query params alongside `pageSize=<max_articles>`
 - Implement `fetch_news(query: str, topic: str, max_articles: int = 6) -> NewsResult`
-- Call NewsAPI `/v2/everything` with `from` = 24 hours ago, `sortBy=relevancy`
+  - Calls NewsAPI `/v2/everything` with `from` = 3 days ago (Developer-tier 24h delay
+    workaround — see FR-N-04), `sortBy=relevancy`
+  - Used by `fetch_all_topics` below (one call per item in `NEWS_TOPICS`)
 - Map response articles to `ArticleData` dataclasses
-- Implement `fetch_all_news() -> dict[str, NewsResult]` which calls `fetch_news` for all 6 topics
-  (us_politics, india_politics, commanders, msu, india_cricket, ipl)
-- Total API calls ≤ 6 per run (one per topic)
+- Implement `fetch_all_top_headlines() -> dict[str, NewsResult]` keyed by the short code
+  in `TOP_HEADLINES_SOURCES` ("us", "in") — one call per entry
+- Implement `fetch_all_topics() -> dict[str, NewsResult]` keyed by topic slug
+  (e.g. "wall_street" for the query "wall street") — one call per entry in `NEWS_TOPICS`
+- Total API calls per run = `len(TOP_HEADLINES_SOURCES) + len(NEWS_TOPICS)`; current
+  default = 2 + 8 = 10 (FR-N-07 cap is 20)
 - On `requests` exception or non-200 response: return `NewsResult(success=False, ...)`
 - On empty results: return `NewsResult(success=True, articles=[])`
 
 **Tests — tests/test_news_agent.py:**
-- [ ] Happy path: mock returns 3 articles → assert ArticleData fields populated
-- [ ] API error (connection refused): assert `success=False`
-- [ ] HTTP 429 (rate limit): assert `success=False`, error mentions rate limit
-- [ ] Empty results: assert `success=True`, `articles==[]`
-- [ ] fetch_all_news: assert all 6 topics are keys in returned dict
+- [ ] `fetch_top_headlines` happy path: mock returns 3 articles → ArticleData fields populated
+- [ ] `fetch_top_headlines` with `country` selector: request includes `country=us`, `pageSize=10`, no `sources`
+- [ ] `fetch_top_headlines` with `sources` selector: request includes `sources=…`, `pageSize=10`, no `country`
+- [ ] `fetch_news` happy path: mock returns 3 articles → ArticleData fields populated
+- [ ] `fetch_news`: request goes to `/v2/everything` with `from=…`, `sortBy=relevancy`, `pageSize=6`
+- [ ] API error (connection refused): `success=False`
+- [ ] HTTP 429: `success=False`, error mentions rate limit
+- [ ] Empty results: `success=True`, `articles==[]`
+- [ ] `fetch_all_top_headlines`: dict keyed by country code; one call per entry
+- [ ] `fetch_all_topics`: dict keyed by topic slug (snake_case); one call per entry
+- [ ] Total API calls in `fetch_all_top_headlines() + fetch_all_topics()` ≤ 20
 
 ---
 

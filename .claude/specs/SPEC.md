@@ -25,8 +25,8 @@ easy to extend with new data sources.
 | U03 | See yesterday's stock/ETF performance with % change                 | I can track portfolio health at a glance           |
 | U04 | See news headlines related to companies I own                       | I understand why prices moved                      |
 | U05 | See macro market indicators (S&P, VIX, bonds, oil)                 | I have market context before checking my accounts  |
-| U06 | See a summary of major US and India political events                | I stay informed on relevant political developments |
-| U07 | See sports news for my four teams/sports                            | I know results and key storylines                  |
+| U06 | See the top 10 headlines from the US and from India each morning    | I know the major stories I should be aware of      |
+| U07 | See recent articles mentioning topics I care about (configurable)   | I track named entities/places/events without effort |
 | U08 | Still receive a report even if one data source fails                | Partial failure doesn't kill the whole briefing    |
 | U09 | Open the report on mobile and have it render correctly              | I can read it on my phone if needed                |
 | U10 | Find a local HTML copy of every past report                         | I can revisit reports later                        |
@@ -73,14 +73,15 @@ easy to extend with new data sources.
 
 | ID        | Requirement                                                                    | Priority |
 |-----------|--------------------------------------------------------------------------------|----------|
-| FR-N-01   | Use NewsAPI `/v2/everything` endpoint with 24-hour time window                 | Must     |
-| FR-N-02   | Fetch US politics news (query: congress, white house, senate, policy)          | Must     |
-| FR-N-03   | Fetch India politics news (query: india government, modi, parliament)          | Must     |
-| FR-N-04   | Fetch sports news for each of: Washington Commanders, MSU Spartans, India cricket, IPL | Must |
-| FR-N-05   | Return up to 6 articles per query with title, source name, and description     | Must     |
-| FR-N-06   | Each news fetch returns a `NewsResult` with `articles: list[ArticleData]`      | Must     |
-| FR-N-07   | Rate-limit awareness: total NewsAPI calls must not exceed 20 per run           | Must     |
-| FR-N-08   | If NewsAPI returns empty results, return a result with `articles=[]`           | Must     |
+| FR-N-01   | Fetch top headlines via NewsAPI `/v2/top-headlines` for each entry in `TOP_HEADLINES_SOURCES` (default: US via `country=us`, India via `sources=the-times-of-india,the-hindu`). The selector params are passed verbatim so each locale can use `country=`, `sources=`, or `q=` depending on NewsAPI plan coverage. | Must |
+| FR-N-02   | Each top-headlines entry in `TOP_HEADLINES_SOURCES` is keyed by a stable short code (e.g. `"us"`, `"in"`) used as the `BriefingData.top_headlines` dict key; each value carries a human-readable `label` plus the selector params | Must |
+| FR-N-03   | Top-headline calls return up to 10 articles each (`pageSize=10`)               | Must     |
+| FR-N-04   | Fetch up to 6 articles per topic from `/v2/everything` (3-day window via `from=now-3d`, `sortBy=relevancy`) for each topic in `NEWS_TOPICS` (default: inflation, wall street, anthropic, economy, jobs report, fairfax county, loudoun county, vizag). The 3-day window accommodates NewsAPI Developer-tier's 24-hour article delay; on paid plans a shorter window can be substituted. | Must |
+| FR-N-05   | Each article maps to an `ArticleData` with title, source name, description, url | Must    |
+| FR-N-06   | Each call returns a `NewsResult` with `success`, `topic` (country code or topic slug), `articles`, `error` | Must |
+| FR-N-07   | Rate-limit awareness: total NewsAPI calls must not exceed 20 per run (current default: 2 top-headlines + N topic queries) | Must |
+| FR-N-08   | If NewsAPI returns empty results, return a result with `articles=[]` and `success=True` | Must |
+| FR-N-09   | On any request exception or non-200 response, return `NewsResult(success=False, error=...)` and continue | Must |
 
 ### 3.5 Report builder (FR-RPT)
 
@@ -200,12 +201,12 @@ class BriefingData:
     email_result: EmailResult
     stocks_result: StocksResult
     market_result: MarketResult
-    us_politics_result: NewsResult
-    india_politics_result: NewsResult
-    commanders_result: NewsResult
-    msu_result: NewsResult
-    india_cricket_result: NewsResult
-    ipl_result: NewsResult
+    # Top headlines keyed by country code ("us", "in").
+    # NewsResult.topic on each entry is the human-readable label ("United States", "India").
+    top_headlines: dict[str, NewsResult]
+    # Per-topic search results keyed by slug ("inflation", "wall_street", ...).
+    # NewsResult.topic on each entry is the slug; the query string lives in config.
+    topics: dict[str, NewsResult]
 ```
 
 ---
@@ -234,15 +235,30 @@ REPORT_RUN_HOUR: int = 6      # For documentation; actual scheduling via launchd
 # PORTFOLIO_TICKERS=AAPL,MSFT,VOO,QQQ,VTI
 PORTFOLIO_TICKERS: list[str]  # parsed from env var
 
-# News queries — hardcoded defaults, overridable
-NEWS_QUERIES = {
-    "us_politics": "US Congress White House Senate policy legislation",
-    "india_politics": "India government Modi parliament BJP opposition",
-    "commanders": "Washington Commanders NFL football",
-    "msu": "Michigan State Spartans basketball football MSU",
-    "india_cricket": "India cricket team Test ODI T20 BCCI",
-    "ipl": "IPL Indian Premier League cricket 2025",
+# Top-headlines selectors — keyed by a short stable code, value carries a
+# human-readable `label` plus any extra params passed verbatim to
+# /v2/top-headlines. Different locales can use different selector styles;
+# this matters because NewsAPI free-tier no longer returns articles for
+# every country code (e.g. `country=in` returns 0 articles).
+TOP_HEADLINES_SOURCES: dict[str, dict[str, str]] = {
+    "us": {"label": "United States", "country": "us"},
+    "in": {"label": "India",          "sources": "the-times-of-india,the-hindu"},
 }
+TOP_HEADLINES_PAGE_SIZE: int = 10
+
+# Topic search queries — one /v2/everything call per item, pageSize=6.
+# Slug form (snake_case) is used as the dict key in BriefingData.topics;
+# the human-readable label here is the actual NewsAPI ``q`` string.
+NEWS_TOPICS: list[str] = [
+    "inflation",
+    "wall street",
+    "anthropic",
+    "economy",
+    "jobs report",
+    "fairfax county",
+    "loudoun county",
+    "vizag",
+]
 ```
 
 ---
@@ -310,11 +326,11 @@ The prompt instructs Claude to:
 1. Return only valid, complete HTML — no markdown fences, no prose outside HTML
 2. Include a `<head>` with embedded responsive CSS
 3. Use a white/light-grey background with five colored section headers:
-   - Email → indigo (#4F46E5)
-   - Portfolio → green (#059669)
-   - Markets → blue (#2563EB)
-   - Politics → amber (#D97706)
-   - Sports → red (#DC2626)
+   - Email          → indigo (#4F46E5)
+   - Portfolio      → green  (#059669)
+   - Markets        → blue   (#2563EB)
+   - Top Headlines  → amber  (#D97706)   — US + India sub-blocks
+   - Topics         → red    (#DC2626)   — one sub-block per item in `NEWS_TOPICS`
 4. Include a "Key Takeaways" box at the top with exactly 5 bullet points
 5. Use bullet points inside each section for readability
 6. Show failed sections as a styled error card (red border, grey background)

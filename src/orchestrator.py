@@ -14,16 +14,17 @@ import logging.handlers
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import anthropic
 
 from src.agents.email_agent import fetch_recent_emails
 from src.agents.market_agent import fetch_market_data
-from src.agents.news_agent import fetch_all_news
+from src.agents.news_agent import fetch_all_top_headlines, fetch_all_topics
 from src.agents.stocks_agent import fetch_stock_data
 from src.config import Config, load_config
 from src.exceptions import OrchestratorError
-from src.models import BriefingData, NewsResult
+from src.models import BriefingData
 from src.prompt_builder import build_prompt
 from src.report_builder import save_report, send_email_report
 
@@ -61,24 +62,18 @@ def _setup_logging(level: str) -> None:
     root.addHandler(console)
 
 
-def _empty_news(topic: str) -> NewsResult:
-    """Fallback used when ``fetch_all_news`` omits a configured topic."""
-    return NewsResult(success=False, topic=topic, error="topic not fetched")
-
-
 def _summarize_results(briefing: BriefingData) -> None:
     """Log each agent's outcome at INFO (success) or WARNING (failure)."""
-    pairs = (
+    pairs: list[tuple[str, Any]] = [
         ("email", briefing.email_result),
         ("stocks", briefing.stocks_result),
         ("market", briefing.market_result),
-        ("us_politics", briefing.us_politics_result),
-        ("india_politics", briefing.india_politics_result),
-        ("commanders", briefing.commanders_result),
-        ("msu", briefing.msu_result),
-        ("india_cricket", briefing.india_cricket_result),
-        ("ipl", briefing.ipl_result),
-    )
+    ]
+    for code, result in briefing.top_headlines.items():
+        pairs.append((f"top_headlines[{code}]", result))
+    for slug, result in briefing.topics.items():
+        pairs.append((f"topic[{slug}]", result))
+
     for name, result in pairs:
         if result.success:
             logger.info("Agent %s: OK", name)
@@ -128,27 +123,16 @@ def run_briefing() -> int:
         email_result = fetch_recent_emails(max_results=config.email_max_results)
         stocks_result = fetch_stock_data(config.portfolio_tickers)
         market_result = fetch_market_data()
-        news_results = fetch_all_news()
+        top_headlines = fetch_all_top_headlines()
+        topics = fetch_all_topics()
 
         briefing = BriefingData(
             generated_at=started,
             email_result=email_result,
             stocks_result=stocks_result,
             market_result=market_result,
-            us_politics_result=news_results.get(
-                "us_politics", _empty_news("us_politics")
-            ),
-            india_politics_result=news_results.get(
-                "india_politics", _empty_news("india_politics")
-            ),
-            commanders_result=news_results.get(
-                "commanders", _empty_news("commanders")
-            ),
-            msu_result=news_results.get("msu", _empty_news("msu")),
-            india_cricket_result=news_results.get(
-                "india_cricket", _empty_news("india_cricket")
-            ),
-            ipl_result=news_results.get("ipl", _empty_news("ipl")),
+            top_headlines=top_headlines,
+            topics=topics,
         )
         _summarize_results(briefing)
 

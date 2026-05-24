@@ -31,14 +31,22 @@ MARKET_INDICES: dict[str, str] = {
 }
 
 
-NEWS_QUERIES: dict[str, str] = {
-    "us_politics": "US Congress White House Senate policy legislation",
-    "india_politics": "India government Modi parliament BJP opposition",
-    "commanders": "Washington Commanders NFL football",
-    "msu": "Michigan State Spartans basketball football MSU",
-    "india_cricket": "India cricket team Test ODI T20 BCCI",
-    "ipl": "IPL Indian Premier League cricket 2025",
+TOP_HEADLINES_SOURCES: dict[str, dict[str, str]] = {
+    "us": {"label": "United States", "country": "us"},
+    "in": {"label": "India", "sources": "the-times-of-india,the-hindu"},
 }
+TOP_HEADLINES_PAGE_SIZE: int = 10
+
+NEWS_TOPICS: list[str] = [
+    "inflation",
+    "wall street",
+    "anthropic",
+    "economy",
+    "jobs report",
+    "fairfax county",
+    "loudoun county",
+    "vizag",
+]
 
 
 _REQUIRED_VARS: tuple[str, ...] = (

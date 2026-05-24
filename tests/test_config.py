@@ -1,7 +1,13 @@
 """Tests for src/config.py — env-var loading, defaults, errors, parsing."""
 import pytest
 
-from src.config import NEWS_QUERIES, Config, load_config
+from src.config import (
+    NEWS_TOPICS,
+    TOP_HEADLINES_PAGE_SIZE,
+    TOP_HEADLINES_SOURCES,
+    Config,
+    load_config,
+)
 
 
 REQUIRED_ENV = {
@@ -135,13 +141,57 @@ def test_load_dotenv_called(env, mocker):
     assert spy.call_count == 1
 
 
-def test_news_queries_has_all_six_topics():
-    expected = {"us_politics", "india_politics", "commanders",
-                "msu", "india_cricket", "ipl"}
-    assert set(NEWS_QUERIES.keys()) == expected
+def test_top_headlines_sources_keys_are_short_codes():
+    """Keys are stable short codes used as BriefingData.top_headlines dict keys."""
+    expected = {"us", "in"}
+    assert set(TOP_HEADLINES_SOURCES.keys()) == expected
 
 
-def test_news_queries_values_are_nonempty_strings():
-    for topic, query in NEWS_QUERIES.items():
-        assert isinstance(query, str), f"{topic} query not a string"
-        assert query.strip() != "", f"{topic} query is empty"
+def test_top_headlines_sources_each_carry_a_label():
+    for code, selector in TOP_HEADLINES_SOURCES.items():
+        assert isinstance(selector, dict), f"{code} selector is not a dict"
+        assert "label" in selector, f"{code} missing 'label'"
+        assert selector["label"].strip() != ""
+
+
+def test_top_headlines_sources_each_carry_a_query_param():
+    """Every selector must have at least one NewsAPI param besides 'label'."""
+    for code, selector in TOP_HEADLINES_SOURCES.items():
+        param_keys = set(selector.keys()) - {"label"}
+        assert param_keys, f"{code} selector has no NewsAPI params"
+
+
+def test_us_uses_country_selector():
+    assert TOP_HEADLINES_SOURCES["us"].get("country") == "us"
+
+
+def test_india_uses_sources_selector_not_country():
+    """Workaround for NewsAPI free-tier `country=in` returning 0 articles."""
+    selector = TOP_HEADLINES_SOURCES["in"]
+    assert "country" not in selector, "country=in returns 0 articles on free tier"
+    assert "sources" in selector
+    assert selector["sources"].strip() != ""
+
+
+def test_top_headlines_page_size_is_ten():
+    """FR-N-03."""
+    assert TOP_HEADLINES_PAGE_SIZE == 10
+
+
+def test_news_topics_includes_all_requested_keywords():
+    """FR-N-04 default list — order is the report order, so check both presence and order."""
+    assert NEWS_TOPICS == [
+        "inflation",
+        "wall street",
+        "anthropic",
+        "economy",
+        "jobs report",
+        "fairfax county",
+        "loudoun county",
+        "vizag",
+    ]
+
+
+def test_total_news_calls_under_rate_cap():
+    """FR-N-07: total NewsAPI calls per run must be ≤ 20."""
+    assert len(TOP_HEADLINES_SOURCES) + len(NEWS_TOPICS) <= 20

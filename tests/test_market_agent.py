@@ -107,6 +107,21 @@ def test_all_indices_fail_returns_success_false(mocker):
     assert result.success is False
     assert len(result.indices) == 9
     assert all(not idx.available for idx in result.indices)
+    # Top-level error must summarize so the orchestrator log is actionable.
+    assert result.error is not None
+    assert "9" in result.error
+
+
+def test_partial_failure_leaves_top_level_error_none(mocker):
+    """Regression: error should only be set when ALL indices fail."""
+    universe = _all_up_universe()
+    universe[MARKET_INDICES["VIX"]] = ValueError("vix")
+    _patch_per_symbol(mocker, universe)
+
+    result = fetch_market_data()
+
+    assert result.success is True
+    assert result.error is None
 
 
 def test_negative_change_uses_down_arrow(mocker):

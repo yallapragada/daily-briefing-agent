@@ -172,17 +172,44 @@ def test_briefing_data_fields():
         email_result=EmailResult(success=True),
         stocks_result=StocksResult(success=True),
         market_result=MarketResult(success=True),
-        us_politics_result=_empty_news("us_politics"),
-        india_politics_result=_empty_news("india_politics"),
-        commanders_result=_empty_news("commanders"),
-        msu_result=_empty_news("msu"),
-        india_cricket_result=_empty_news("india_cricket"),
-        ipl_result=_empty_news("ipl"),
+        top_headlines={
+            "us": _empty_news("United States"),
+            "in": _empty_news("India"),
+        },
+        topics={
+            "inflation": _empty_news("inflation"),
+            "anthropic": _empty_news("anthropic"),
+        },
     )
     assert data.generated_at == now
     assert data.email_result.success is True
-    assert data.us_politics_result.topic == "us_politics"
-    assert data.ipl_result.topic == "ipl"
+    assert data.top_headlines["us"].topic == "United States"
+    assert data.top_headlines["in"].topic == "India"
+    assert data.topics["inflation"].topic == "inflation"
+    assert data.topics["anthropic"].topic == "anthropic"
+
+
+def test_briefing_data_dicts_are_independent_between_instances():
+    """No accidental shared mutable defaults via the dict fields."""
+    now = datetime(2026, 5, 23, tzinfo=timezone.utc)
+    a = BriefingData(
+        generated_at=now,
+        email_result=EmailResult(success=True),
+        stocks_result=StocksResult(success=True),
+        market_result=MarketResult(success=True),
+        top_headlines={},
+        topics={},
+    )
+    b = BriefingData(
+        generated_at=now,
+        email_result=EmailResult(success=True),
+        stocks_result=StocksResult(success=True),
+        market_result=MarketResult(success=True),
+        top_headlines={},
+        topics={},
+    )
+    a.topics["x"] = _empty_news("x")
+    assert b.topics == {}
 
 
 # --- __repr__ smoke checks ---
