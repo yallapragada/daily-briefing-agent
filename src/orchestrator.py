@@ -100,10 +100,23 @@ def _call_claude(prompt: str, config: Config) -> str:
         raise OrchestratorError(f"Claude API call failed: {exc}") from exc
 
     try:
-        return message.content[0].text
+        text = message.content[0].text
     except (AttributeError, IndexError, TypeError) as exc:
         logger.error("Claude returned an unexpected response: %s", exc)
         raise OrchestratorError(f"Invalid Claude response: {exc}") from exc
+
+    # Silent truncation is the most common cause of "missing trailing sections"
+    # in the rendered report. Surface it loudly but don't fail — a partial
+    # report is more useful than no report.
+    stop_reason = getattr(message, "stop_reason", None)
+    if stop_reason == "max_tokens":
+        logger.warning(
+            "Claude response truncated at max_tokens=%d (stop_reason=max_tokens); "
+            "report likely missing trailing sections. Raise CLAUDE_MAX_TOKENS in .env.",
+            config.claude_max_tokens,
+        )
+
+    return text
 
 
 def run_briefing() -> int:

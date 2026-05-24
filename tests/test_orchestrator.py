@@ -107,6 +107,7 @@ def mocks(mocker):
 
     fake_msg = MagicMock()
     fake_msg.content = [MagicMock(text="<html>Claude output</html>")]
+    fake_msg.stop_reason = "end_turn"  # normal completion (vs "max_tokens")
     fake_client = MagicMock()
     fake_client.messages.create.return_value = fake_msg
     anthropic_cls = mocker.patch(
@@ -208,6 +209,38 @@ def test_claude_returns_malformed_response_returns_one(mocks):
 
     assert exit_code == 1
     mocks["save"].assert_not_called()
+
+
+def test_truncated_response_logs_warning_but_still_saves(mocks, caplog):
+    """stop_reason='max_tokens' = Claude hit the cap and the HTML is incomplete."""
+    truncated = MagicMock()
+    truncated.content = [MagicMock(text="<html>partial...")]
+    truncated.stop_reason = "max_tokens"
+    mocks["anthropic_client"].messages.create.return_value = truncated
+
+    caplog.set_level(logging.WARNING, logger="src.orchestrator")
+    exit_code = run_briefing()
+
+    # The (partial) report is still saved + sent — better than no report.
+    assert exit_code == 0
+    mocks["save"].assert_called_once()
+    mocks["send"].assert_called_once()
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert any("max_tokens" in m.lower() or "truncat" in m.lower() for m in warnings), (
+        f"expected WARNING about truncation: {warnings}"
+    )
+
+
+def test_end_turn_stop_reason_logs_no_truncation_warning(mocks, caplog):
+    """Happy-path stop_reason='end_turn' must not produce the truncation WARNING."""
+    caplog.set_level(logging.WARNING, logger="src.orchestrator")
+    run_briefing()
+
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    for w in warnings:
+        assert "max_tokens" not in w.lower() and "truncat" not in w.lower(), (
+            f"unexpected truncation WARNING on clean run: {w!r}"
+        )
 
 
 # --- spec case 4: email send fails ----------------------------------------
