@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily Briefing Agent — schedule
+Requires=daily-briefing.service
+
+[Timer]
+# Fire at 06:30 local time every day. The VM timezone determines what
+# "local" means — confirm with `timedatectl` after install.
+OnCalendar=*-*-* 06:30:00
+# Catch up if the machine was off at 06:30 (e.g., after a reboot).
+Persistent=true
+Unit=daily-briefing.service
+
+[Install]
+WantedBy=timers.target
