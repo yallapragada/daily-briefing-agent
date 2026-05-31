@@ -31,12 +31,12 @@ def config_factory():
 
 @pytest.fixture
 def smtp_mock(mocker):
-    """Mock smtplib.SMTP_SSL as a context manager that yields itself."""
-    smtp = MagicMock(name="SMTP_SSL_instance")
+    """Mock smtplib.SMTP as a context manager that yields itself."""
+    smtp = MagicMock(name="SMTP_instance")
     smtp.__enter__.return_value = smtp
     smtp.__exit__.return_value = False
-    ssl_cls = mocker.patch("src.report_builder.smtplib.SMTP_SSL", return_value=smtp)
-    return ssl_cls, smtp
+    smtp_cls = mocker.patch("src.report_builder.smtplib.SMTP", return_value=smtp)
+    return smtp_cls, smtp
 
 
 # --- save_report (spec case 1) -------------------------------------------
@@ -77,13 +77,14 @@ def test_save_report_overwrites_existing_file(tmp_path, monkeypatch):
 
 
 def test_send_email_report_calls_login_and_send_message(smtp_mock, config_factory):
-    ssl_cls, smtp = smtp_mock
+    smtp_cls, smtp = smtp_mock
     cfg = config_factory()
 
     ok = send_email_report("<html/>", "2026-05-23", cfg)
 
     assert ok is True
-    ssl_cls.assert_called_once_with("smtp.gmail.com", 465)
+    smtp_cls.assert_called_once_with("smtp.gmail.com", 587)
+    smtp.starttls.assert_called_once()
     smtp.login.assert_called_once_with("sender@example.com", "app pass")
     smtp.send_message.assert_called_once()
 
@@ -106,7 +107,7 @@ def test_send_email_message_has_correct_headers_and_html(smtp_mock, config_facto
 
 def test_send_email_report_returns_false_on_smtp_error(mocker, config_factory, caplog):
     mocker.patch(
-        "src.report_builder.smtplib.SMTP_SSL",
+        "src.report_builder.smtplib.SMTP",
         side_effect=smtplib.SMTPAuthenticationError(535, b"auth failed"),
     )
     cfg = config_factory()
@@ -123,7 +124,7 @@ def test_send_email_report_returns_false_on_login_failure(mocker, config_factory
     smtp = MagicMock()
     smtp.__enter__.return_value = smtp
     smtp.login.side_effect = smtplib.SMTPAuthenticationError(535, b"bad creds")
-    mocker.patch("src.report_builder.smtplib.SMTP_SSL", return_value=smtp)
+    mocker.patch("src.report_builder.smtplib.SMTP", return_value=smtp)
 
     ok = send_email_report("<html/>", "2026-05-23", config_factory())
 
@@ -133,7 +134,7 @@ def test_send_email_report_returns_false_on_login_failure(mocker, config_factory
 
 def test_send_email_report_does_not_raise_on_unexpected_exception(mocker, config_factory):
     mocker.patch(
-        "src.report_builder.smtplib.SMTP_SSL",
+        "src.report_builder.smtplib.SMTP",
         side_effect=RuntimeError("network down"),
     )
 

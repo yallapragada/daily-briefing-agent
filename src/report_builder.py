@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 REPORTS_DIR: str = "reports"
 SMTP_HOST: str = "smtp.gmail.com"
-SMTP_PORT: int = 465
+SMTP_PORT: int = 587
 
 
 def save_report(html: str, date_str: str) -> Path:
@@ -43,9 +43,11 @@ def save_report(html: str, date_str: str) -> Path:
 def send_email_report(html: str, date_str: str, config: Config) -> bool:
     """Send the HTML report to ``config.report_recipient`` via Gmail SMTP.
 
-    Uses ``smtplib.SMTP_SSL('smtp.gmail.com', 465)`` and authenticates with
-    an app password (FR-R-06). Per FR-R-07 this function never raises:
-    any failure is logged at ERROR level and surfaced as the return value.
+    Uses ``smtplib.SMTP('smtp.gmail.com', 587)`` with STARTTLS and
+    authenticates with an app password (FR-R-06). Port 587 is used instead
+    of 465 because some cloud providers (Paperspace included) block
+    outbound 465. Per FR-R-07 this function never raises: any failure is
+    logged at ERROR level and surfaced as the return value.
 
     Args:
         html: The full HTML body of the email.
@@ -61,7 +63,8 @@ def send_email_report(html: str, date_str: str, config: Config) -> bool:
         message["From"] = config.gmail_sender
         message["To"] = config.report_recipient
 
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT) as smtp:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as smtp:
+            smtp.starttls()
             smtp.login(config.gmail_sender, config.gmail_app_password)
             smtp.send_message(message)
 
