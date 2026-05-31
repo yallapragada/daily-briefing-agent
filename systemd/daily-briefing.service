@@ -1,0 +1,24 @@
+[Unit]
+# Daily Briefing Agent — systemd unit.
+#
+# NOTE: This is a TEMPLATE. systemd does not expand environment variables
+# inside unit fields, so the install script (scripts/install_systemd.sh)
+# must substitute __PROJECT_ROOT__ and __USER__ with real values before
+# copying this file to /etc/systemd/system/.
+#
+# The orchestrator is run as a module (`python -m src.orchestrator`) so
+# the project root is on sys.path and `from src.*` imports resolve.
+Description=Daily Briefing Agent — run the morning briefing
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__PROJECT_ROOT__
+ExecStart=__PROJECT_ROOT__/venv/bin/python -m src.orchestrator
+StandardOutput=append:__PROJECT_ROOT__/logs/systemd.out.log
+StandardError=append:__PROJECT_ROOT__/logs/systemd.err.log
+
+[Install]
+WantedBy=multi-user.target

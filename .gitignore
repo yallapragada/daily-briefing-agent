@@ -1,7 +1,12 @@
 venv/
 .env
-echo __pycache__/
+__pycache__/
 *.pyc
 token.json
+gmail_oauth_credentials.json
 reports/
 logs/
+.coverage
+.pytest_cache/
+htmlcov/
+.DS_Store

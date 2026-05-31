@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Daily Briefing Agent — launchd schedule.
+
+  NOTE: This is a TEMPLATE. launchd does not expand environment variables
+  inside plist values, so the install script (scripts/install_launchd.sh)
+  must substitute __PROJECT_ROOT__ with the project's real absolute path
+  before copying this file to ~/Library/LaunchAgents/.
+
+  The orchestrator is run as a module (`python -m src.orchestrator`) so
+  the project root is on sys.path and `from src.*` imports resolve.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.dailybriefing</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PROJECT_ROOT__/venv/bin/python3</string>
+        <string>-m</string>
+        <string>src.orchestrator</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__PROJECT_ROOT__</string>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>6</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>__PROJECT_ROOT__/logs/launchd.out.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>__PROJECT_ROOT__/logs/launchd.err.log</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>
