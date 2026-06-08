@@ -1,6 +1,6 @@
 # Daily Briefing Agent
 
-An automated personal intelligence briefing for macOS. Every morning at 6:30 AM
+An automated personal intelligence briefing. Every morning at 6:30 AM
 it pulls data from five sources, asks Claude to summarize everything as a
 single HTML page, saves a copy to disk, and emails it to you.
 
